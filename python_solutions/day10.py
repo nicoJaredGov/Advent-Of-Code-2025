@@ -19,19 +19,17 @@ def sol2(file_name: str) -> int:
         for i, b in enumerate(buttons):
             X[i, np.fromstring(b[1:-1], sep=",", dtype=int)] = 1
 
-        presses, _ = solve_min_sum_nonneg_integers(X.T, j)
+        presses = solve_min_sum_nonneg_integers(X.T, j)
         ans += sum(presses)
 
     return ans
 
-def solve_min_sum_nonneg_integers(A, b):
+def solve_min_sum_nonneg_integers(A: np.ndarray, b: np.ndarray) -> np.ndarray | None:
     """
     Finds non-negative integer vector x such that Ax = b,
     minimizing sum(x). Works for any m x n binary matrix A.
     """
-    A = np.asarray(A)
-    b = np.asarray(b)
-    m, n = A.shape
+    _, n = A.shape
 
     # Objective: minimize 1*x_1 + 1*x_2 + ... + 1*x_n
     c = np.ones(n)
@@ -40,7 +38,14 @@ def solve_min_sum_nonneg_integers(A, b):
     integrality = np.ones(n)
 
     # Non-negative bounds: 0 <= x_i < inf
-    bounds = Bounds(lb=np.zeros(n), ub=np.full(n, np.inf))
+    ub = np.full(n, np.inf)
+
+    for i in range(n):
+        affected = np.flatnonzero(A[:, i])
+        if affected.size:
+            ub[i] = np.min(b[affected])
+
+    bounds = Bounds(lb=np.zeros(n), ub=ub)
 
     # Exact equality constraint: b <= A @ x <= b
     constraints = LinearConstraint(A, lb=b, ub=b)
@@ -49,9 +54,10 @@ def solve_min_sum_nonneg_integers(A, b):
 
     if res.success:
         x_opt = np.round(res.x).astype(int)
-        return x_opt, int(np.sum(x_opt))
+        return x_opt
     else:
-        return None, None  # No exact non-negative integer solution exists
+        return None # No exact non-negative integer solution exists
 
-sol2("../inputs/example/day10.txt")
-sol2("../inputs/day10")
+if __name__ == "__main__":
+    sol2("../inputs/example/day10.txt")
+    sol2("../inputs/day10")
